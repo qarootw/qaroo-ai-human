@@ -1,139 +1,551 @@
+
 <!doctype html>
 <html lang="om">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QAROO AI HUMAN</title>
+
 <style>
-:root{color-scheme:light dark;--bg:#eef3f1;--ink:#12302a;--go:#0b6b57}
-@media(prefers-color-scheme:dark){:root{--bg:#10201c;--ink:#e4efeb;--go:#2f9c82}}
-body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:480px;margin:auto;padding:16px}
-canvas,#remote{width:100%;background:#000;border-radius:12px;margin-top:12px}
-input,button{font:inherit;width:100%;box-sizing:border-box;margin-top:8px;padding:12px}
-input[type=checkbox]{width:auto}
-button{background:var(--go);color:#fff;border:0;border-radius:8px}
-button:disabled{opacity:.4}
+:root {
+  color-scheme: light dark;
+  --bg: #eef3f1;
+  --ink: #12302a;
+  --go: #0b6b57;
+}
+@media(prefers-color-scheme:dark) {
+  :root {
+    --bg:#10201c;
+    --ink:#e4efeb;
+    --go:#2f9c82;
+  }
+}
+body {
+  font-family:system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  max-width:480px;
+  margin:auto;
+  padding:16px;
+}
+canvas,#remote {
+  width:100%;
+  background:#000;
+  border-radius:12px;
+  margin-top:12px;
+}
+input,button {
+  font:inherit;
+  width:100%;
+  box-sizing:border-box;
+  margin-top:8px;
+  padding:12px;
+}
+input[type=checkbox] {width:auto}
+button {
+  background:var(--go);
+  color:#fff;
+  border:0;
+  border-radius:8px;
+}
+button:disabled {opacity:.4}
+#msg {
+  overflow-wrap:anywhere;
+}
 </style>
 </head>
+
 <body>
+
 <h1>QAROO AI HUMAN</h1>
-<label><input type="checkbox" id="ok"> Suuraan kun kan kooti, yookiin hayyama qaba</label>
+
+<p>
+  <label>
+    <input type="checkbox" id="ok">
+    Suuraan kun kan kooti, yookiin hayyama qaba
+  </label>
+</p>
+
 <input type="file" id="file" accept="image/*" disabled>
+
 <canvas id="cv" width="480" height="640"></canvas>
-<button id="start" disabled>1. Kaameraa jalqabi</button>
-<button id="share" disabled>2. Link call uumi</button>
-<p id="msg" role="status">Hayyama mirkaneessi, suuraa filadhu.</p>
+
+<button id="start" disabled>
+  1. Kaameraa jalqabi
+</button>
+
+<button id="share" disabled>
+  2. Link call uumi
+</button>
+
+<p id="msg" role="status">
+  Hayyama mirkaneessi, suuraa filadhu.
+</p>
+
 <video id="remote" autoplay playsinline></video>
 <video id="cam" autoplay playsinline muted hidden></video>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
 <script type="module">
-import {FaceLandmarker,FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-const $=id=>document.getElementById(id), cv=$("cv"), g=cv.getContext("2d");
-const say=t=>$("msg").textContent=t;
-let img, face, live, mic, imageAI, videoAI, peer, busy=false;
 
-async function makeAI(mode){
-  const files=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  return FaceLandmarker.createFromOptions(files,{
-    baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
-    runningMode:mode, numFaces:1, outputFaceBlendshapes:true});
+import {
+  FaceLandmarker,
+  FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/vision_bundle.mjs";
+
+const $ = id => document.getElementById(id);
+
+const cv = $("cv");
+const g = cv.getContext("2d");
+
+const say = t => $("msg").textContent = t;
+
+let img = null;
+let face = null;
+let live = null;
+let mic = null;
+let imageAI = null;
+let videoAI = null;
+let peer = null;
+let busy = false;
+let animationTimer = null;
+
+async function makeAI(mode) {
+
+  const files = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm"
+  );
+
+  return await FaceLandmarker.createFromOptions(files, {
+
+    baseOptions: {
+      modelAssetPath:
+      "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+    },
+
+    runningMode: mode,
+    numFaces: 1,
+    outputFaceBlendshapes: true
+
+  });
 }
-$("ok").onchange=e=>$("file").disabled=!e.target.checked;
 
-$("file").onchange=async e=>{
-  try{
-    say("Suuraa qopheessaa jira...");
-    const bmp=await createImageBitmap(e.target.files[0]);
-    imageAI ||= await makeAI("IMAGE");
-    const marks=imageAI.detect(bmp).faceLandmarks[0];
-    if(!marks) return say("Fuulli hin argamne. Suuraa ifa ta'e filadhu.");
-    const s=Math.min(480/bmp.width,640/bmp.height), w=bmp.width*s, h=bmp.height*s;
-    img={bmp,x:(480-w)/2,y:(640-h)/2,w,h};
-    face=marks.map(p=>({x:img.x+p.x*w,y:img.y+p.y*h}));
-    draw(0,0,0);
-    $("start").disabled=false; say("Avatar qophaa'e.");
-  }catch(err){say("Dogoggora: "+err.message)}
+$("ok").onchange = e => {
+  $("file").disabled = !e.target.checked;
 };
 
-function draw(jaw,blink,roll){
-  g.fillStyle="#000"; g.fillRect(0,0,480,640);
-  if(!img) return;
-  const p=face, chin=p[152], lip=p[13], mw=p[291].x-p[61].x, drop=jaw*mw*.45;
-  const photo=dy=>g.drawImage(img.bmp,img.x,img.y+dy,img.w,img.h);
-  g.save();
-  g.translate(chin.x,chin.y); g.rotate(roll); g.translate(-chin.x,-chin.y);
-  photo(0);
-  if(drop>1){
-    g.save();
-    g.beginPath(); g.ellipse(lip.x,lip.y,mw*.8,chin.y-lip.y+drop,0,0,Math.PI); g.clip();
-    photo(drop); g.restore();
-    g.fillStyle="#2d0f12";
-    g.beginPath(); g.ellipse(lip.x,lip.y+drop/2,mw*.35,drop/2,0,0,7); g.fill();
+$("file").onchange = async e => {
+
+  try {
+
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    say("Suuraa qopheessaa jira...");
+
+    const bmp = await createImageBitmap(file);
+
+    imageAI ||= await makeAI("IMAGE");
+
+    const result = imageAI.detect(bmp);
+    const marks = result.faceLandmarks?.[0];
+
+    if (!marks) {
+      say("Fuulli hin argamne. Suuraa ifa ta'e filadhu.");
+      return;
+    }
+
+    const scale = Math.min(
+      480 / bmp.width,
+      640 / bmp.height
+    );
+
+    const w = bmp.width * scale;
+    const h = bmp.height * scale;
+
+    img = {
+      bmp,
+      x: (480 - w) / 2,
+      y: (640 - h) / 2,
+      w,
+      h
+    };
+
+    face = marks.map(p => ({
+      x: img.x + p.x * w,
+      y: img.y + p.y * h
+    }));
+
+    draw(0, 0, 0);
+
+    $("start").disabled = false;
+
+    say("Avatar qophaa'e. Kaameraa jalqabi.");
+
+  } catch(err) {
+
+    say("Dogoggora suuraa: " + err.message);
+
   }
-  if(blink>.5) for(const [a,b,t,u] of [[33,133,159,145],[362,263,386,374]]){
-    g.fillStyle="rgba(150,105,85,.95)";
+};
+
+function draw(jaw, blink, roll) {
+
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, 480, 640);
+
+  if (!img || !face) return;
+
+  const p = face;
+
+  const chin = p[152];
+  const lip = p[13];
+
+  const mw = Math.abs(p[291].x - p[61].x);
+  const drop = jaw * mw * 0.45;
+
+  const photo = dy => {
+    g.drawImage(
+      img.bmp,
+      img.x,
+      img.y + dy,
+      img.w,
+      img.h
+    );
+  };
+
+  g.save();
+
+  g.translate(chin.x, chin.y);
+  g.rotate(roll);
+  g.translate(-chin.x, -chin.y);
+
+  photo(0);
+
+  if (drop > 1) {
+
+    g.save();
+
     g.beginPath();
-    g.ellipse((p[a].x+p[b].x)/2,(p[t].y+p[u].y)/2,Math.abs(p[b].x-p[a].x)/2,Math.abs(p[u].y-p[t].y)*.7,0,0,7);
+
+    g.ellipse(
+      lip.x,
+      lip.y,
+      mw * 0.8,
+      chin.y - lip.y + drop,
+      0,
+      0,
+      Math.PI
+    );
+
+    g.clip();
+
+    photo(drop);
+
+    g.restore();
+
+    g.fillStyle = "#2d0f12";
+
+    g.beginPath();
+
+    g.ellipse(
+      lip.x,
+      lip.y + drop / 2,
+      mw * 0.35,
+      drop / 2,
+      0,
+      0,
+      7
+    );
+
     g.fill();
   }
-  g.restore();
-  g.fillStyle="rgba(0,0,0,.7)"; g.fillRect(0,600,480,40);
-  g.fillStyle="#fff"; g.font="20px sans-serif"; g.fillText("AI-GENERATED AVATAR • QAROO",16,627);
-}
 
-function loop(){
-  const cam=$("cam");
-  if(cam.readyState>=2){
-    const r=videoAI.detectForVideo(cam,performance.now());
-    const m=r.faceLandmarks[0], list=r.faceBlendshapes?.[0]?.categories;
-    if(m&&list){
-      const v=n=>list.find(c=>c.categoryName===n)?.score||0;
-      const roll=Math.atan2((m[263].y-m[33].y)*cam.videoHeight,(m[263].x-m[33].x)*cam.videoWidth);
-      draw(v("jawOpen"),(v("eyeBlinkLeft")+v("eyeBlinkRight"))/2,-roll);
+  if (blink > 0.5) {
+
+    for (const [a,b,t,u] of [
+      [33,133,159,145],
+      [362,263,386,374]
+    ]) {
+
+      g.fillStyle = "rgba(150,105,85,.95)";
+
+      g.beginPath();
+
+      g.ellipse(
+        (p[a].x + p[b].x) / 2,
+        (p[t].y + p[u].y) / 2,
+        Math.abs(p[b].x - p[a].x) / 2,
+        Math.abs(p[u].y - p[t].y) * 0.7,
+        0,
+        0,
+        7
+      );
+
+      g.fill();
     }
   }
-  setTimeout(loop,50);
+
+  g.restore();
+
+  g.fillStyle = "rgba(0,0,0,.7)";
+  g.fillRect(0, 600, 480, 40);
+
+  g.fillStyle = "#fff";
+  g.font = "20px sans-serif";
+
+  g.fillText(
+    "AI-GENERATED AVATAR • QAROO",
+    16,
+    627
+  );
 }
 
-function out(){ return new MediaStream([...live.getVideoTracks(),...mic.getAudioTracks()]); }
-function handle(call){
-  busy=true;
-  call.on("stream",s=>{$("remote").srcObject=s; say("Wal qunnamtaniittu.")});
-  call.on("close",()=>{busy=false; $("remote").srcObject=null; say("Call xumurame.")});
+function loop() {
+
+  const cam = $("cam");
+
+  if (
+    videoAI &&
+    cam.readyState >= 2
+  ) {
+
+    try {
+
+      const result = videoAI.detectForVideo(
+        cam,
+        performance.now()
+      );
+
+      const m = result.faceLandmarks?.[0];
+
+      const list =
+        result.faceBlendshapes?.[0]?.categories;
+
+      if (m && list) {
+
+        const v = name =>
+          list.find(c => c.categoryName === name)?.score || 0;
+
+        const roll = Math.atan2(
+          (m[263].y - m[33].y) * cam.videoHeight,
+          (m[263].x - m[33].x) * cam.videoWidth
+        );
+
+        draw(
+          v("jawOpen"),
+          (
+            v("eyeBlinkLeft") +
+            v("eyeBlinkRight")
+          ) / 2,
+          -roll
+        );
+      }
+
+    } catch(err) {
+      console.error(err);
+    }
+  }
+
+  animationTimer = setTimeout(loop, 50);
 }
 
-$("start").onclick=async()=>{
-  $("start").disabled=true;
-  try{
-    say("Kaameraa jalqabaa jira...");
-    const user=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:true});
-    $("cam").srcObject=new MediaStream(user.getVideoTracks()); await $("cam").play();
-    mic=new MediaStream(user.getAudioTracks());
-    videoAI=await makeAI("VIDEO");
-    live=cv.captureStream(20); loop(); // only the avatar canvas is sent
-    peer=new Peer();
-    peer.on("error",e=>say("Dogoggora call: "+e.type));
-    peer.on("call",c=>{
-      if(busy||!confirm("Nama bilbilu ni fudhattaa?")) return c.close();
-      handle(c); c.answer(out());
+function out() {
+
+  if (!live || !mic) {
+    throw new Error("Cameraa ykn microphone hin qophoofne.");
+  }
+
+  return new MediaStream([
+    ...live.getVideoTracks(),
+    ...mic.getAudioTracks()
+  ]);
+}
+
+function handle(call) {
+
+  busy = true;
+
+  call.on("stream", stream => {
+
+    $("remote").srcObject = stream;
+
+    $("remote").play().catch(() => {});
+
+    say("Wal qunnamtiin video call jalqabameera.");
+
+  });
+
+  call.on("close", () => {
+
+    busy = false;
+
+    $("remote").srcObject = null;
+
+    say("Call xumurame.");
+
+  });
+
+  call.on("error", err => {
+
+    busy = false;
+
+    say("Dogoggora call: " + err.message);
+
+  });
+}
+
+$("start").onclick = async () => {
+
+  $("start").disabled = true;
+
+  try {
+
+    say("Kaameraa fi microphone jalqabaa jira...");
+
+    const user = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: "user"
+      },
+      audio: true
     });
-    peer.on("open",()=>{
-      const room=location.hash.slice(1);
-      $("share").disabled=false;
-      $("share").textContent=room?"2. Call seeni":"2. Link call uumi";
-      say("Qophaa'eera.");
+
+    $("cam").srcObject = new MediaStream(
+      user.getVideoTracks()
+    );
+
+    await $("cam").play();
+
+    mic = new MediaStream(
+      user.getAudioTracks()
+    );
+
+    say("AI face model fe'amaa jira...");
+
+    videoAI = await makeAI("VIDEO");
+
+    live = cv.captureStream(20);
+
+    loop();
+
+    peer = new Peer();
+
+    peer.on("error", err => {
+
+      say("Dogoggora PeerJS: " + err.type);
+
     });
-  }catch(err){$("start").disabled=false; say("Kaameraa banuu hin dandeenye: "+err.message)}
+
+    peer.on("call", call => {
+
+      if (
+        busy ||
+        !confirm("Nama bilbilu ni fudhattaa?")
+      ) {
+        call.close();
+        return;
+      }
+
+      handle(call);
+
+      call.answer(out());
+
+    });
+
+    peer.on("open", () => {
+
+      const room = location.hash.slice(1);
+
+      $("share").disabled = false;
+
+      $("share").textContent =
+        room ? "2. Call seeni" : "2. Link call uumi";
+
+      say("Kaameraa fi avatar qophaa'aniiru.");
+
+    });
+
+  } catch(err) {
+
+    $("start").disabled = false;
+
+    say("Dogoggora: " + err.message);
+
+  }
 };
 
-$("share").onclick=async()=>{
-  const room=location.hash.slice(1);
-  if(room){ say("Bilbilaa jira..."); return handle(peer.call(room,out())); }
-  const link=location.origin+location.pathname+"#"+peer.id;
-  try{await navigator.clipboard.writeText(link); say("Link koppii ta'e: "+link)}
-  catch{say(link)}
+$("share").onclick = async () => {
+
+  if (!peer || !peer.open) {
+    say("PeerJS hanga qophaa'utti eegi.");
+    return;
+  }
+
+  const room = location.hash.slice(1);
+
+  if (room) {
+
+    if (busy) {
+      say("Call biraa keessa jirta.");
+      return;
+    }
+
+    try {
+
+      say("Nama biraa bilbilaa jira...");
+
+      const call = peer.call(room, out());
+
+      if (!call) {
+        say("Call jalqabuu hin dandeenye.");
+        return;
+      }
+
+      handle(call);
+
+    } catch(err) {
+
+      say("Dogoggora: " + err.message);
+
+    }
+
+    return;
+  }
+
+  const link =
+    location.origin +
+    location.pathname +
+    "#" +
+    peer.id;
+
+  try {
+
+    await navigator.clipboard.writeText(link);
+
+    say("Link call koppii ta'e: " + link);
+
+  } catch(err) {
+
+    say("Link call kee: " + link);
+
+  }
 };
+
+window.addEventListener("beforeunload", () => {
+
+  if (animationTimer) {
+    clearTimeout(animationTimer);
+  }
+
+  if (peer) {
+    peer.destroy();
+  }
+
+});
+
 </script>
+
 </body>
 </html>
