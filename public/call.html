@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0e17">
+<title>QAROO AI HUMAN — Live Call (Host)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="logo small">QAROO <span>AI HUMAN</span></div>
+  <span class="badge">AI AVATAR — NOT LIVE CAMERA FOOTAGE</span>
+</header>
+<main class="call">
+  <div class="videobox main">
+    <video id="avatarVideo" autoplay playsinline muted></video>
+    <div class="tag">Your AI avatar — what your guest sees</div>
+  </div>
+  <div class="videobox pip">
+    <video id="remoteVideo" autoplay playsinline></video>
+    <div class="tag">Your guest</div>
+  </div>
+  <section class="controls">
+    <p class="disclosure">Your guest sees an AI-generated avatar lip-synced to your voice and
+      hears your real voice. This is disclosed to them on the join page.</p>
+    <div id="shareBox" hidden>
+      <p>Share this link:</p>
+      <input id="shareLink" readonly>
+      <button id="copyLink" class="ghost">Copy Call Link</button>
+    </div>
+    <div class="btnrow">
+      <button id="startCall" class="primary">Start AI Avatar &amp; Call</button>
+      <button id="toggleMic" class="ghost" disabled>Mic On/Off</button>
+      <button id="endCall" class="danger" disabled>End Call</button>
+    </div>
+    <div id="status" class="status">Ready.</div>
+    <p class="note">You hear your guest; your copy of the avatar is muted locally. Your real
+      voice — not the avatar's — is transmitted as audio.</p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script type="module" src="js/call.js"></script>
+</body>
+</html>
