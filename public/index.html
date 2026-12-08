@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0e17">
+<title>QAROO AI HUMAN — Real-time Live AI Face Avatar</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="logo">QAROO <span>AI HUMAN</span></div>
+  <p class="tagline">Talk on a live video call as a realistic AI face avatar.</p>
+</header>
+<main>
+  <section class="card">
+    <p class="disclosure"><strong>AI disclosure:</strong> the video shown in calls is an
+      AI-generated avatar (Simli), lip-synced to your live voice. It is clearly labelled
+      "AI AVATAR" to every participant and is never presented as unaltered camera footage.</p>
+
+    <h2>1. Your face photo (optional)</h2>
+    <label class="filebtn">
+      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp">
+      Upload Photo
+    </label>
+    <button id="createAvatarBtn" class="ghost" disabled>Create AI Face from Photo</button>
+    <div id="avatarStatus" class="status"></div>
+    <p class="note">Honest note: turning a photo into a custom avatar uses Simli's paid Hobby
+      plan ($10/month) and takes about 4 hours. On the free plan this button will report that
+      clearly. The app works free using the built-in face regardless.</p>
+
+    <h2>2. Consent</h2>
+    <label class="consent">
+      <input type="checkbox" id="consent">
+      I have the right to use this face, everyone on the call will be told the video is
+      AI-generated, and I will not use it to deceive anyone.
+    </label>
+
+    <button id="startBtn" class="primary" disabled>Create Video Call Link</button>
+    <div id="status" class="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>Join Video Call</h2>
+    <p>Open the link the host shared with you:<br><code>…/join.html?room=…</code></p>
+  </section>
+</main>
+<footer>QAROO AI HUMAN · Qaroo Creative · Powered by Simli real-time avatars</footer>
+<script src="config.js"></script>
+<script src="js/index.js"></script>
+</body>
+</html>
